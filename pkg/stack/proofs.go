@@ -93,7 +93,6 @@ func generateProofs(tempDir string, nodes []manifest.ResolvedPiriNode, hilts []m
 				s3req.Authorize.Command,
 				s3bkt.Create.Command,
 				s3bkt.Delete.Command,
-				s3bkt.Info.Command,
 				s3bkt.List.Command,
 				s3bkt.Policy.Command,
 			}); err != nil {

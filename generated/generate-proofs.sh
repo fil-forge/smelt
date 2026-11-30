@@ -234,7 +234,7 @@ while IFS=$'\t' read -r hilt ingot _region; do
     echo "Generating ${hilt} -> ${ingot} S3 proof..."
     echo "  Issuer: did:web:${hilt} (key: ${hilt}.pem)"
     echo "  Audience: did:web:${ingot}"
-    echo "  Commands: /s3/request/authorize, /s3/bucket/{create,delete,info,list,policy}"
+    echo "  Commands: /s3/request/authorize, /s3/bucket/{create,delete,list,policy}"
 
     "$UCANTOOL" delegate \
         --issuer-private-key-file "$KEYS_DIR/${hilt}.pem" \
@@ -244,7 +244,6 @@ while IFS=$'\t' read -r hilt ingot _region; do
         --command "/s3/request/authorize" \
         --command "/s3/bucket/create" \
         --command "/s3/bucket/delete" \
-        --command "/s3/bucket/info" \
         --command "/s3/bucket/list" \
         --command "/s3/bucket/policy" \
         --container "base64+gzip" \
