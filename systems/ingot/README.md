@@ -118,7 +118,7 @@ to central at boot, unwraps its barrier key, and unseals.
 - `../../generated/keys/ingot.pem` - Ingot agent key (Ed25519), the key
   behind `did:web:ingot`
 - `../../generated/proofs/hilt-ingot-s3-proof.txt` - hilt → ingot delegations
-  for `/s3/request/authorize` and `/s3/bucket/{create,delete,info,list}`
+  for `/s3/request/authorize` and `/s3/bucket/{create,delete,list,policy}`
   (issuer `did:web:hilt`, audience `did:web:ingot`, subject `did:web:hilt`)
 
 `did:web:ingot` is also what the `hilt-init` registrar registers as the
