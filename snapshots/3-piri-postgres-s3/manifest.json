@@ -1,6 +1,6 @@
 {
   "name": "3-piri-postgres-s3",
-  "created_at": "2026-11-23T16:58:26.225702Z",
+  "created_at": "2026-12-01T15:35:46.6553Z",
   "volumes": [
     "minio-data",
     "ipni-data",
@@ -79,48 +79,48 @@
   ],
   "images": {
     "blockchain": {
-      "tag": "ghcr.io/fil-forge/filecoin-localdev:98ebc7c@sha256:396ad383dffc4e178e7b87fddc1cf1944722ba63f8ee1642efdaf012822c07c3",
-      "digest": "ghcr.io/fil-forge/filecoin-localdev@sha256:396ad383dffc4e178e7b87fddc1cf1944722ba63f8ee1642efdaf012822c07c3"
+      "tag": "ghcr.io/fil-forge/filecoin-localdev:99375a3@sha256:152989ecc0e98223477d3807ef3d75990ddac6f7449a06daaed1a3e2347df231",
+      "digest": "ghcr.io/fil-forge/filecoin-localdev@sha256:152989ecc0e98223477d3807ef3d75990ddac6f7449a06daaed1a3e2347df231"
     },
     "delegator": {
       "tag": "ghcr.io/fil-forge/delegator:main",
-      "digest": "ghcr.io/fil-forge/delegator@sha256:db87b2f75acaa79b6cfb95c87332268addc916796f75617a03ff0b60f7937384"
+      "digest": "ghcr.io/fil-forge/delegator@sha256:1c52f05005050601cea87b07b7ff071c8ce9d8dcf439de6382a92d0a6aafd654"
     },
     "delegator-init": {
       "tag": "ghcr.io/fil-forge/delegator:main",
-      "digest": "ghcr.io/fil-forge/delegator@sha256:db87b2f75acaa79b6cfb95c87332268addc916796f75617a03ff0b60f7937384"
+      "digest": "ghcr.io/fil-forge/delegator@sha256:1c52f05005050601cea87b07b7ff071c8ce9d8dcf439de6382a92d0a6aafd654"
     },
     "delegator-postgres": {
       "tag": "postgres:16-alpine",
-      "digest": "postgres@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d"
+      "digest": "postgres@sha256:0cefaabd882e42bcb2a2f3dc56d3ce4770560ba62fd7f197f1a2e008fd5731ab"
     },
     "email": {
       "tag": "rnwood/smtp4dev:v3",
-      "digest": "rnwood/smtp4dev@sha256:211a60c1a4f51ff7ace4a35de055797348994b0e84ab36734991235f90f9ac75"
+      "digest": "rnwood/smtp4dev@sha256:25c434c1900a9c5b61e17ead0a774d9e81b80554d05cf64719d69e5ea8c66537"
     },
     "guppy": {
       "tag": "ghcr.io/fil-forge/guppy:main-dev",
-      "digest": "ghcr.io/fil-forge/guppy@sha256:b4a25253a6ab4b6df30f8b05a59c26e96c5d7af58e653bad3f4e16cabeca0ab0"
+      "digest": "ghcr.io/fil-forge/guppy@sha256:2b7fefece783a91d1da9bd765cf2f34d359e8f7a6df9c7410caa135ca46b9e6f"
     },
     "hilt": {
       "tag": "ghcr.io/fil-forge/hilt:main",
-      "digest": "ghcr.io/fil-forge/hilt@sha256:c52a523576b78822a6c6d453f4cbb49c94373345a6d916a1203958ae025af53b"
+      "digest": "ghcr.io/fil-forge/hilt@sha256:99d90e7809def7550aab7f20497ac9ebfb17cf04c60cffba3cce268347511871"
     },
     "hilt-init": {
       "tag": "ghcr.io/fil-forge/hilt:main",
-      "digest": "ghcr.io/fil-forge/hilt@sha256:c52a523576b78822a6c6d453f4cbb49c94373345a6d916a1203958ae025af53b"
+      "digest": "ghcr.io/fil-forge/hilt@sha256:99d90e7809def7550aab7f20497ac9ebfb17cf04c60cffba3cce268347511871"
     },
     "hilt-postgres": {
       "tag": "postgres:16-alpine",
-      "digest": "postgres@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d"
+      "digest": "postgres@sha256:0cefaabd882e42bcb2a2f3dc56d3ce4770560ba62fd7f197f1a2e008fd5731ab"
     },
     "hilt-vault": {
       "tag": "openbao/openbao:2.6",
-      "digest": "openbao/openbao@sha256:91f37e006ca5a1ea274b146c5406e2abfb67e5338267ce56c0874285879d9e2d"
+      "digest": "openbao/openbao@sha256:09f1eaaee351c329d75a5a89654d6e1ad4792998650c3cbf0c3513a76d9d9b6e"
     },
     "hilt-vault-init": {
       "tag": "openbao/openbao:2.6",
-      "digest": "openbao/openbao@sha256:91f37e006ca5a1ea274b146c5406e2abfb67e5338267ce56c0874285879d9e2d"
+      "digest": "openbao/openbao@sha256:09f1eaaee351c329d75a5a89654d6e1ad4792998650c3cbf0c3513a76d9d9b6e"
     },
     "indexer": {
       "tag": "ghcr.io/fil-forge/indexing-service:main",
@@ -128,19 +128,19 @@
     },
     "ingot": {
       "tag": "ghcr.io/fil-forge/ingot:main",
-      "digest": "ghcr.io/fil-forge/ingot@sha256:cd450596b1defc7af8bd48852ad467eb55f4313f0ff4c2e269961ac6668219f8"
+      "digest": "ghcr.io/fil-forge/ingot@sha256:cfb42cb1444618acdb68a071fbc883d404618c96539e5e3f419e34cee358c576"
     },
     "ingot-openbao": {
       "tag": "openbao/openbao:2.6",
-      "digest": "openbao/openbao@sha256:91f37e006ca5a1ea274b146c5406e2abfb67e5338267ce56c0874285879d9e2d"
+      "digest": "openbao/openbao@sha256:09f1eaaee351c329d75a5a89654d6e1ad4792998650c3cbf0c3513a76d9d9b6e"
     },
     "ingot-openbao-init": {
       "tag": "openbao/openbao:2.6",
-      "digest": "openbao/openbao@sha256:91f37e006ca5a1ea274b146c5406e2abfb67e5338267ce56c0874285879d9e2d"
+      "digest": "openbao/openbao@sha256:09f1eaaee351c329d75a5a89654d6e1ad4792998650c3cbf0c3513a76d9d9b6e"
     },
     "ingot-postgres": {
       "tag": "postgres:16-alpine",
-      "digest": "postgres@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d"
+      "digest": "postgres@sha256:0cefaabd882e42bcb2a2f3dc56d3ce4770560ba62fd7f197f1a2e008fd5731ab"
     },
     "ipni": {
       "tag": "ghcr.io/fil-forge/storetheindex:latest",
@@ -156,15 +156,15 @@
     },
     "piri-0": {
       "tag": "ghcr.io/fil-forge/piri:main",
-      "digest": "ghcr.io/fil-forge/piri@sha256:303e7712aed0939326645dd8ce5303e07cc5a8cbe61096ee453f6019601e78cc"
+      "digest": "ghcr.io/fil-forge/piri@sha256:4956ca89e81024b46c0ba10272d7750e27d60cabd60869e832aa14cc00700981"
     },
     "piri-1": {
       "tag": "ghcr.io/fil-forge/piri:main",
-      "digest": "ghcr.io/fil-forge/piri@sha256:303e7712aed0939326645dd8ce5303e07cc5a8cbe61096ee453f6019601e78cc"
+      "digest": "ghcr.io/fil-forge/piri@sha256:4956ca89e81024b46c0ba10272d7750e27d60cabd60869e832aa14cc00700981"
     },
     "piri-2": {
       "tag": "ghcr.io/fil-forge/piri:main",
-      "digest": "ghcr.io/fil-forge/piri@sha256:303e7712aed0939326645dd8ce5303e07cc5a8cbe61096ee453f6019601e78cc"
+      "digest": "ghcr.io/fil-forge/piri@sha256:4956ca89e81024b46c0ba10272d7750e27d60cabd60869e832aa14cc00700981"
     },
     "piri-minio": {
       "tag": "ghcr.io/fil-forge/minio:RELEASE.2025-10-15T17-29-55Z",
@@ -172,47 +172,47 @@
     },
     "piri-postgres": {
       "tag": "postgres:16-alpine",
-      "digest": "postgres@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d"
+      "digest": "postgres@sha256:0cefaabd882e42bcb2a2f3dc56d3ce4770560ba62fd7f197f1a2e008fd5731ab"
     },
     "piri-postgres-init": {
       "tag": "postgres:16-alpine",
-      "digest": "postgres@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d"
+      "digest": "postgres@sha256:0cefaabd882e42bcb2a2f3dc56d3ce4770560ba62fd7f197f1a2e008fd5731ab"
     },
     "plc": {
       "tag": "ghcr.io/fil-forge/did-method-plc:main",
-      "digest": "ghcr.io/fil-forge/did-method-plc@sha256:ebb12470f6fc50906c0ed867d009a056e131db1a994b45d7c3f1c8d2eb26dee9"
+      "digest": "ghcr.io/fil-forge/did-method-plc@sha256:5adecd74dc3b5ba523ac070bfcda9b05b3be44cc2f3c2df448f89f8401761e4a"
     },
     "plc-postgres": {
       "tag": "postgres:16-alpine",
-      "digest": "postgres@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d"
+      "digest": "postgres@sha256:0cefaabd882e42bcb2a2f3dc56d3ce4770560ba62fd7f197f1a2e008fd5731ab"
     },
     "postgres": {
       "tag": "postgres:16-alpine",
-      "digest": "postgres@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d"
+      "digest": "postgres@sha256:0cefaabd882e42bcb2a2f3dc56d3ce4770560ba62fd7f197f1a2e008fd5731ab"
     },
     "redis": {
       "tag": "redis:7-alpine",
-      "digest": "redis@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe"
+      "digest": "redis@sha256:6ba19c50b56777f5c11c58eff8ddb69d0d5f27ba131cffb63f180ccfd43c66af"
     },
     "signing-service": {
       "tag": "ghcr.io/fil-forge/piri-signing-service:main",
-      "digest": "ghcr.io/fil-forge/piri-signing-service@sha256:8e065b7ab54167b269878bbded56faa3527b744e6d2ba4bf03a773044db0197e"
+      "digest": "ghcr.io/fil-forge/piri-signing-service@sha256:6c17e7eb59ce72f082458c4601c3b720d064cfd4319bf122eee449ecc98adf28"
     },
     "swarf": {
       "tag": "ghcr.io/fil-forge/swarf:main",
-      "digest": "ghcr.io/fil-forge/swarf@sha256:c4227532065411b1092ee00be18cada1e17485fa67b979ab4deae9be6177c75d"
+      "digest": "ghcr.io/fil-forge/swarf@sha256:175ca5e82b891187abb49d8737ab03537338d8b2431eecbae2eac121c177cf04"
     },
     "swarf-postgres": {
       "tag": "postgres:16-alpine",
-      "digest": "postgres@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d"
+      "digest": "postgres@sha256:0cefaabd882e42bcb2a2f3dc56d3ce4770560ba62fd7f197f1a2e008fd5731ab"
     },
     "upload": {
       "tag": "ghcr.io/fil-forge/sprue:main",
-      "digest": "ghcr.io/fil-forge/sprue@sha256:bb5952828e9ef120c5a5a1ab8832ce1a8b42bb2cf9a9010a53f401db5599d767"
+      "digest": "ghcr.io/fil-forge/sprue@sha256:e9cd607c5a5e6f40ab893c18d5d8decfe2fd8acb2eb1957348e315712f86153d"
     },
     "upload-init": {
       "tag": "ghcr.io/fil-forge/sprue:main",
-      "digest": "ghcr.io/fil-forge/sprue@sha256:bb5952828e9ef120c5a5a1ab8832ce1a8b42bb2cf9a9010a53f401db5599d767"
+      "digest": "ghcr.io/fil-forge/sprue@sha256:e9cd607c5a5e6f40ab893c18d5d8decfe2fd8acb2eb1957348e315712f86153d"
     }
   }
 }
