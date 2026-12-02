@@ -182,7 +182,7 @@ and for day-to-day service development, preferred — direction is the service r
 **smelt as a Go test dependency** and orchestrating the stack from its own e2e tests:
 
 ```go
-s := stack.MustNewStack(t,
+s := stack.NewTestStack(t,
     stack.WithPiriNodes(stack.PiriNodeConfig{}),
     // Mount the working tree's binary over the published image. Build it
     // yourself (CGO_ENABLED=0 GOOS=linux GOARCH=<host arch>); see ingot's

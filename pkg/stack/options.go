@@ -58,6 +58,10 @@ type config struct {
 	// Stack configuration
 	timeout       time.Duration
 	keepOnFailure bool
+
+	// logf receives a NewStack stack's progress lines; nil is log.Printf.
+	// NewTestStack's go to its test.
+	logf func(format string, args ...any)
 }
 
 func defaultConfig() *config {
@@ -177,7 +181,7 @@ func WithPiriBinary(path string) Option {
 // the default that ships with smelt's system definition. This lets a service
 // repo's e2e tests exercise config changes without a smelt release. Only
 // services with a registered config path support this (see pkg/workspace);
-// NewStack errors for others.
+// the stack fails to start for others.
 //
 // Hilt and swarf take their settings from environment variables in smelt's
 // compose, and an environment variable wins over the config file, so a file
@@ -222,7 +226,7 @@ func WithServiceEnv(service string, vars map[string]string) Option {
 //
 // Example:
 //
-//	s := stack.MustNewStack(t, stack.WithWorkspaceBinaries())
+//	s := stack.NewTestStack(t, stack.WithWorkspaceBinaries())
 func WithWorkspaceBinaries() Option {
 	return func(c *config) {
 		c.workspaceBinaries = true
@@ -313,11 +317,20 @@ func WithKeepOnFailure() Option {
 	}
 }
 
+// WithLogf sends a NewStack stack's progress lines (and, on a failed start,
+// its containers' logs) to logf instead of log.Printf. NewTestStack ignores
+// it: its lines go to the test.
+func WithLogf(logf func(format string, args ...any)) Option {
+	return func(c *config) {
+		c.logf = logf
+	}
+}
+
 // WithPiriCount configures N identical piri nodes with default storage settings.
 //
 // Example:
 //
-//	s := stack.MustNewStack(t, stack.WithPiriCount(3))
+//	s := stack.NewTestStack(t, stack.WithPiriCount(3))
 func WithPiriCount(n int) Option {
 	return func(c *config) {
 		c.piriNodes = make([]PiriNodeConfig, n)
@@ -328,7 +341,7 @@ func WithPiriCount(n int) Option {
 //
 // Example:
 //
-//	s := stack.MustNewStack(t, stack.WithPiriNodes(
+//	s := stack.NewTestStack(t, stack.WithPiriNodes(
 //	    stack.PiriNodeConfig{Postgres: true, S3: true},
 //	    stack.PiriNodeConfig{},
 //	))
@@ -348,8 +361,8 @@ func WithPiriNodes(nodes ...PiriNodeConfig) Option {
 // The snapshot directory must contain the layout produced by `smelt
 // snapshot save` (manifest.json, smelt.yml, blockchain/, keys/, proofs/,
 // volumes/). Topology comes from the snapshot's embedded smelt.yml —
-// pairing with WithPiriCount or WithPiriNodes returns an error from
-// NewStack. Image references in your .env must match what the snapshot
+// pairing with WithPiriCount or WithPiriNodes fails the stack's start
+// (NewStack returns the error, NewTestStack fails the test). Image references in your .env must match what the snapshot
 // was saved against (the Go SDK does not emit a drift warning; that's
 // the test author's responsibility).
 //
@@ -359,7 +372,7 @@ func WithPiriNodes(nodes ...PiriNodeConfig) Option {
 //	if os.Getenv("SMELT_TEST_NO_SNAPSHOT") == "" {
 //	    opts = append(opts, stack.WithSnapshot("../../snapshots/3-piri-postgres-s3"))
 //	}
-//	s := stack.MustNewStack(t, opts...)
+//	s := stack.NewTestStack(t, opts...)
 func WithSnapshot(path string) Option {
 	return func(c *config) {
 		c.snapshotPath = path
@@ -371,7 +384,7 @@ func WithSnapshot(path string) Option {
 // — the snapshot travels with the Go import, so there are no filesystem
 // paths to reason about:
 //
-//	s := stack.MustNewStack(t,
+//	s := stack.NewTestStack(t,
 //	    stack.WithEmbeddedSnapshot("3-piri-postgres-s3"),
 //	)
 //
