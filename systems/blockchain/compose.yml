@@ -7,7 +7,7 @@ services:
   blockchain:
     # Pinned to the image that produced state/anvil-state.json: a newer image
     # may not load this state. Move the pin and the state together.
-    image: ${BLOCKCHAIN_IMAGE:-ghcr.io/fil-forge/filecoin-localdev:98ebc7c@sha256:396ad383dffc4e178e7b87fddc1cf1944722ba63f8ee1642efdaf012822c07c3}
+    image: ${BLOCKCHAIN_IMAGE:-ghcr.io/fil-forge/filecoin-localdev:99375a3@sha256:152989ecc0e98223477d3807ef3d75990ddac6f7449a06daaed1a3e2347df231}
     # Port mapping is env-var interpolated so pkg/stack can override to
     # `"8545"` (container-only, ephemeral host port) for parallel SDK
     # test stacks. `make up` leaves the var unset and gets the fixed

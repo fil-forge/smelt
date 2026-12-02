@@ -28,9 +28,9 @@ delegator:
 
 contract:
   chain_client_endpoint: "ws://blockchain:8545"
-  payments_contract_address: "0x2279B7A0a67DB372996a5FaB50D91eAA73d2eBe6"
+  payments_contract_address: "0x610178dA211FEF7D417bC0e6FeD39F05609AD788"
   service_contract_address: "0xE6E340D132b5f46d1e472DebcD681B2aBc16e57E"
-  registry_contract_address: "0x610178dA211FEF7D417bC0e6FeD39F05609AD788"
+  registry_contract_address: "0xa513E6E4b8f2a923D98304ec87F64353C4D5C853"
   transactor:
     chain_id: 31337
     key: "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
