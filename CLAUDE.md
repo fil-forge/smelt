@@ -318,10 +318,10 @@ piri:
 **Go test stack API** (`pkg/stack`):
 ```go
 // Multi-node
-s := stack.MustNewStack(t, stack.WithPiriCount(3))
+s := stack.NewTestStack(t, stack.WithPiriCount(3))
 
 // Heterogeneous nodes
-s := stack.MustNewStack(t, stack.WithPiriNodes(
+s := stack.NewTestStack(t, stack.WithPiriNodes(
     stack.PiriNodeConfig{},                        // piri-0: sqlite + filesystem
     stack.PiriNodeConfig{Postgres: true, S3: true}, // piri-1: postgres + s3
 ))

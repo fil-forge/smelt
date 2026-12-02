@@ -4,15 +4,13 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"testing"
 
 	"github.com/fil-forge/smelt"
 )
 
-// extractFiles extracts all embedded files to a temp directory,
-// maintaining the exact directory structure required for compose.
-func extractFiles(t *testing.T) (string, error) {
-	tempDir := t.TempDir() // Automatically cleaned up by testing framework
+// extractFiles extracts all embedded files into tempDir, maintaining the
+// exact directory structure required for compose.
+func extractFiles(tempDir string) error {
 
 	// Walk the embedded filesystem and copy all files
 	err := fs.WalkDir(smelt.EmbeddedFiles, ".", func(path string, d fs.DirEntry, err error) error {
@@ -46,7 +44,7 @@ func extractFiles(t *testing.T) (string, error) {
 		return os.WriteFile(destPath, data, perm)
 	})
 	if err != nil {
-		return "", err
+		return err
 	}
 
 	// Create the generated directory structure for keys and proofs
@@ -56,7 +54,7 @@ func extractFiles(t *testing.T) (string, error) {
 	}
 	for _, dir := range generatedDirs {
 		if err := os.MkdirAll(dir, 0755); err != nil {
-			return "", err
+			return err
 		}
 	}
 
@@ -75,5 +73,5 @@ func extractFiles(t *testing.T) (string, error) {
 			}
 	*/
 
-	return tempDir, nil
+	return nil
 }
