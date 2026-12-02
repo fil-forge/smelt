@@ -6,36 +6,35 @@ import (
 	"fmt"
 	"os/exec"
 	"strings"
-	"testing"
 )
 
 // stackProjectPrefix is the compose project-name prefix every pkg/stack
-// stack uses (see sanitizeTestName + NewStack). Containers, volumes, and
+// stack uses (see sanitizeTestName + start). Containers, volumes, and
 // networks created by a stack inherit this as a name prefix, which lets
 // the sweeper find them without knowing individual test names.
 const stackProjectPrefix = "smeltery-"
 
 // dumpProjectLogs writes every container's logs for the given compose project
-// to t.Log. Called from NewStack's t.Cleanup on test failure — logs survive
-// into the test output (and thus into CI job output) even after subsequent
-// teardown and Ryuk reaping remove the containers themselves.
+// to logf. Called on a failed start, and from NewTestStack's t.Cleanup on test
+// failure — logs survive into the test output (and thus into CI job output)
+// even after subsequent teardown and Ryuk reaping remove the containers
+// themselves.
 //
 // Uses the docker CLI (rather than the testcontainers API) so we don't need
 // to enumerate service names, and so it works even when the compose stack
 // failed mid-Up with only some services running.
-func dumpProjectLogs(t *testing.T, projectName string) {
-	t.Helper()
+func dumpProjectLogs(logf func(string, ...any), projectName string) {
 	filter := "label=com.docker.compose.project=" + projectName
 	out, err := exec.Command("docker", "ps", "-a",
 		"--filter", filter,
 		"--format", "{{.Names}}").Output()
 	if err != nil {
-		t.Logf("smeltery: listing containers for project %s failed: %v", projectName, err)
+		logf("smeltery: listing containers for project %s failed: %v", projectName, err)
 		return
 	}
 	names := splitLines(string(out))
 	if len(names) == 0 {
-		t.Logf("smeltery: no containers found for project %s", projectName)
+		logf("smeltery: no containers found for project %s", projectName)
 		return
 	}
 	// One state line per container first, so the summary reads as a table
@@ -48,14 +47,14 @@ func dumpProjectLogs(t *testing.T, projectName string) {
 				" restarts={{.RestartCount}} started={{.State.StartedAt}} finished={{.State.FinishedAt}}",
 			name).CombinedOutput()
 		if err != nil {
-			t.Logf("=== container state: %s === inspect failed: %v", name, err)
+			logf("=== container state: %s === inspect failed: %v", name, err)
 			continue
 		}
-		t.Logf("=== container state: %s === %s", name, strings.TrimSpace(string(state)))
+		logf("=== container state: %s === %s", name, strings.TrimSpace(string(state)))
 	}
 	for _, name := range names {
 		logs, _ := exec.Command("docker", "logs", "--tail", "200", name).CombinedOutput()
-		t.Logf("=== container logs: %s ===\n%s", name, logs)
+		logf("=== container logs: %s ===\n%s", name, logs)
 	}
 }
 
@@ -74,7 +73,7 @@ func dumpProjectLogs(t *testing.T, projectName string) {
 //	}
 //
 // Only removes resources whose names start with "smeltery-" (the compose
-// project prefix used by NewStack). Does not touch the shared
+// project prefix every stack uses). Does not touch the shared
 // `forge-network` since it's reused across test runs, and does not
 // interfere with a parallel test suite running against the same host —
 // unless that suite ALSO uses pkg/stack and happens to be live when

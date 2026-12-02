@@ -11,8 +11,8 @@ import (
 )
 
 func TestExtractFiles(t *testing.T) {
-	tempDir, err := extractFiles(t)
-	if err != nil {
+	tempDir := t.TempDir()
+	if err := extractFiles(tempDir); err != nil {
 		t.Fatalf("extractFiles failed: %v", err)
 	}
 

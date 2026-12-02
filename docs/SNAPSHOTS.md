@@ -177,7 +177,7 @@ After either, the next `make up` reads the project's `smelt.yml`.
 
 ## Go SDK (pkg/stack)
 
-Integration tests using the testcontainers-go stack (`stack.MustNewStack`)
+Integration tests using the testcontainers-go stack (`stack.NewTestStack`)
 can boot from a snapshot in two ways depending on where the test lives.
 
 ### For external consumers: `WithEmbeddedSnapshot`
@@ -190,7 +190,7 @@ a dependency can reach them without knowing any filesystem paths:
 import "github.com/fil-forge/smelt/pkg/stack"
 
 func TestFromExternalRepo(t *testing.T) {
-    s := stack.MustNewStack(t,
+    s := stack.NewTestStack(t,
         stack.WithEmbeddedSnapshot("3-piri-postgres-s3"),
     )
     // Stack up in ~10s from the bundled snapshot.
@@ -215,7 +215,7 @@ that isn't bundled (e.g., one you saved yourself via `smelt snapshot
 save`), pass a filesystem path:
 
 ```go
-s := stack.MustNewStack(t,
+s := stack.NewTestStack(t,
     stack.WithSnapshot("../../snapshots/3-piri-postgres-s3"),
 )
 ```
@@ -229,8 +229,8 @@ files reach disk.
 ### Common behavior
 
 Topology always comes from the snapshot's embedded `smelt.yml` —
-pairing either option with `WithPiriCount` or `WithPiriNodes` returns
-an error from `NewStack`, since the snapshot already dictates piri
+pairing either option with `WithPiriCount` or `WithPiriNodes` fails
+the stack's start, since the snapshot already dictates piri
 count and backend mix.
 
 Each test gets its own compose project (`smeltery-<sanitized-testname>`),
@@ -248,7 +248,7 @@ var opts []stack.Option
 if os.Getenv("SMELT_TEST_NO_SNAPSHOT") == "" {
     opts = append(opts, stack.WithEmbeddedSnapshot("3-piri-postgres-s3"))
 }
-s := stack.MustNewStack(t, opts...)
+s := stack.NewTestStack(t, opts...)
 ```
 
 Then CI sets `SMELT_TEST_NO_SNAPSHOT=1` to force cold-boots.
@@ -276,7 +276,7 @@ func TestMain(m *testing.M) {
 ```
 
 `CleanupLeaked` removes every container and volume whose name starts
-with `smeltery-` (the compose project prefix used by `NewStack`). It
+with `smeltery-` (the compose project prefix every stack uses). It
 doesn't touch the shared `forge-network` or anything outside that
 namespace. Safe to run on a machine where unrelated docker projects
 live; not safe when two pkg/stack-using test suites run concurrently

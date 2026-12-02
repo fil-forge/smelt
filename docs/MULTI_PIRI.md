@@ -200,10 +200,10 @@ The `pkg/stack/` package supports multi-piri via new options:
 
 ```go
 // 3 identical nodes with default storage
-s := stack.MustNewStack(t, stack.WithPiriCount(3))
+s := stack.NewTestStack(t, stack.WithPiriCount(3))
 
 // Heterogeneous nodes
-s := stack.MustNewStack(t, stack.WithPiriNodes(
+s := stack.NewTestStack(t, stack.WithPiriNodes(
     stack.PiriNodeConfig{Postgres: true, S3: true},
     stack.PiriNodeConfig{},
 ))
