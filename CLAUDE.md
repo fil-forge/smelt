@@ -114,6 +114,8 @@ piri:
     # Add more nodes for multi-provider scenarios (up to 9 total)
 ```
 
+For erasure-coded stripes, `failure_domains: true` under `piri` gives each node its own enclosure (`stack.WithFailureDomains()` in Go tests); a stripe needs a node per piece, so RS 2+1 needs three (`manifests/piri-3-failure-domains.yml`).
+
 Running `make generate` (or implicitly `make up`) regenerates `generated/compose/piri.yml`, `hilt.yml` and `ingot.yml`, the per-instance configs under `generated/ingot/` and `generated/openbao/`, and any new keys. The Makefile has a file-target rule that reruns the generator whenever `smelt.yml` or any file under `cmd/smelt/`, `pkg/generate/`, or `pkg/manifest/` changes, so compose-invoking targets transparently stay in sync on fresh checkouts and post-`nuke` states.
 
 To run a different topology without editing the tracked file, point `SMELT_MANIFEST` at another manifest (ready-made ones live in `manifests/`), e.g. `SMELT_MANIFEST=manifests/piri-1-postgres-filesystem.yml make up`. Export it for the whole session: generate, workspace build and snapshot save all read it.
@@ -325,6 +327,9 @@ s := stack.NewTestStack(t, stack.WithPiriNodes(
     stack.PiriNodeConfig{},                        // piri-0: sqlite + filesystem
     stack.PiriNodeConfig{Postgres: true, S3: true}, // piri-1: postgres + s3
 ))
+
+// Each node in its own enclosure, for erasure-coded stripes
+s := stack.NewTestStack(t, stack.WithPiriCount(3), stack.WithFailureDomains())
 
 // Access per-node endpoints
 s.PiriEndpointN(0)    // piri-0

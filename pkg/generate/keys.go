@@ -114,7 +114,8 @@ func writeNetworksFile(keysDir string, ingots []manifest.ResolvedIngot) error {
 }
 
 // PiriNodesFile is the name of the file in the keys directory listing the DID
-// of every piri node declared in the manifest, one per line. It holds no
+// of every piri node declared in the manifest, one per line, followed by
+// = and the node's failure domain path when it has one. It holds no
 // secrets, so containers that only need the node identities (e.g. hilt-init)
 // mount it alone rather than the whole keys directory.
 const PiriNodesFile = "piri-nodes.did"
@@ -129,6 +130,9 @@ func writePiriNodesFile(keysDir string, nodes []manifest.ResolvedPiriNode) error
 			return fmt.Errorf("read DID for %s: %w", node.Name, err)
 		}
 		b.WriteString(strings.TrimSpace(string(id)))
+		if node.Path != "" {
+			b.WriteString("=" + node.Path)
+		}
 		b.WriteByte('\n')
 	}
 	return os.WriteFile(filepath.Join(keysDir, PiriNodesFile), []byte(b.String()), 0644)
