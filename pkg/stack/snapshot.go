@@ -38,8 +38,8 @@ func resolveSnapshotDir(path string) (string, error) {
 // a snapshot's embedded topology. Other options (images, timeout,
 // keepOnFailure, binary injection) are compatible and pass through.
 func validateSnapshotOptions(cfg *config) error {
-	if cfg.piriNodes != nil || cfg.failureDomains {
-		return errors.New("WithSnapshot is incompatible with WithPiriCount / WithPiriNodes / WithFailureDomains " +
+	if cfg.piriNodes != nil || cfg.failureDomains || cfg.ingotStripe != nil {
+		return errors.New("WithSnapshot is incompatible with WithPiriCount / WithPiriNodes / WithFailureDomains / WithIngotStripe " +
 			"(topology is sourced from the snapshot's smelt.yml)")
 	}
 	return nil

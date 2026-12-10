@@ -403,8 +403,8 @@ func regionValue(i manifest.ResolvedIngot) string {
 
 // GenerateIngotConfig renders one gateway's config.yaml from the template in
 // systems/ingot/config. Everything that differs between gateways is here:
-// the region, the identity, the database, the hilt that authorizes it and
-// the vault holding the region KEK.
+// the region, the identity, the database, the hilt that authorizes it, the
+// vault holding the region KEK and the erasure coding scheme.
 func GenerateIngotConfig(tmpl string, i manifest.ResolvedIngot) ([]byte, error) {
 	t, err := template.New("ingot-config").Parse(tmpl)
 	if err != nil {
@@ -420,6 +420,7 @@ func GenerateIngotConfig(tmpl string, i manifest.ResolvedIngot) ([]byte, error) 
 		HiltDID    string
 		Vault      string
 		S3ProofTxt string
+		Stripe     *manifest.StripeSpec
 	}{
 		Name: i.Name,
 		// The template's region is only a default: compose always passes
@@ -432,6 +433,7 @@ func GenerateIngotConfig(tmpl string, i manifest.ResolvedIngot) ([]byte, error) 
 		HiltDID:    "did:web:" + i.Hilt,
 		Vault:      i.Vault(),
 		S3ProofTxt: manifest.S3ProofName(i.Hilt, i.Name),
+		Stripe:     i.Stripe,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("render ingot config: %w", err)

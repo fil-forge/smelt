@@ -264,11 +264,22 @@ func TestComposeServices(t *testing.T) {
 	}
 }
 
-func TestValidateSnapshotOptionsRefusesFailureDomains(t *testing.T) {
-	cfg := defaultConfig()
-	WithFailureDomains()(cfg)
-	err := validateSnapshotOptions(cfg)
-	if err == nil || !strings.Contains(err.Error(), "WithFailureDomains") {
-		t.Fatalf("error %v, want one naming WithFailureDomains", err)
+func TestValidateSnapshotOptionsRefusesTopologyOptions(t *testing.T) {
+	tests := []struct {
+		name string
+		opt  Option
+	}{
+		{"WithFailureDomains", WithFailureDomains()},
+		{"WithIngotStripe", WithIngotStripe(2, 1)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := defaultConfig()
+			tt.opt(cfg)
+			err := validateSnapshotOptions(cfg)
+			if err == nil || !strings.Contains(err.Error(), tt.name) {
+				t.Fatalf("error %v, want one naming %s", err, tt.name)
+			}
+		})
 	}
 }

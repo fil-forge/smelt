@@ -1,6 +1,8 @@
 package generate
 
 import (
+	"os"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -195,4 +197,35 @@ func hasEnvPrefix(svc ComposeService, prefix string) bool {
 		}
 	}
 	return false
+}
+
+func TestGenerateIngotConfigSetsTheStripeScheme(t *testing.T) {
+	tmpl, err := os.ReadFile("../../systems/ingot/config/config.yaml.tmpl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name   string
+		stripe *manifest.StripeSpec
+		want   map[string]any
+	}{
+		{"sets stripe_k and stripe_m for a gateway that codes", &manifest.StripeSpec{K: 2, M: 1}, map[string]any{"stripe_k": 2, "stripe_m": 1}},
+		{"leaves both out for a gateway that stores blobs", nil, map[string]any{"stripe_k": nil, "stripe_m": nil}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rendered, err := GenerateIngotConfig(string(tmpl), manifest.ResolvedIngot{Name: "ingot", Hilt: "hilt", Stripe: tt.stripe})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var cfg map[string]any
+			if err := yaml.Unmarshal(rendered, &cfg); err != nil {
+				t.Fatalf("rendered config is not YAML: %v\n%s", err, rendered)
+			}
+			got := map[string]any{"stripe_k": cfg["stripe_k"], "stripe_m": cfg["stripe_m"]}
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Fatalf("scheme %v, want %v", got, tt.want)
+			}
+		})
+	}
 }

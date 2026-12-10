@@ -48,6 +48,8 @@ type config struct {
 	piriNodes []PiriNodeConfig
 	// failureDomains gives each piri node its own enclosure.
 	failureDomains bool
+	// ingotStripe is the ingot's erasure coding scheme; nil stores plain blobs.
+	ingotStripe *manifest.StripeSpec
 
 	// Snapshot restore. When set, the stack boots from a saved snapshot's
 	// keys/proofs/chain-state/volumes, skipping contract deploy and piri
@@ -366,6 +368,20 @@ func WithPiriNodes(nodes ...PiriNodeConfig) Option {
 func WithFailureDomains() Option {
 	return func(c *config) {
 		c.failureDomains = true
+	}
+}
+
+// WithIngotStripe makes the ingot store each body as Reed-Solomon stripes of
+// k data and m parity pieces, as an ingot's stripe field in smelt.yml does.
+// The stack needs WithFailureDomains and a piri node per piece, and at least
+// three, or NewStack refuses it.
+//
+// Example:
+//
+//	s := stack.NewTestStack(t, stack.WithPiriCount(3), stack.WithFailureDomains(), stack.WithIngotStripe(2, 1))
+func WithIngotStripe(k, m int) Option {
+	return func(c *config) {
+		c.ingotStripe = &manifest.StripeSpec{K: k, M: m}
 	}
 }
 

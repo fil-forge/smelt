@@ -224,6 +224,30 @@ func TestResolveNetworksRejects(t *testing.T) {
 				"    - name: b-c\n      region: us-west-9\n      hilt: a\n",
 			"would share the proof file",
 		},
+		{
+			"a stripe scheme with no parity pieces",
+			"version: 1\npiri:\n  count: 3\n  failure_domains: true\ningot:\n  nodes:\n    - stripe: {k: 2, m: 0}\n",
+			"must both be at least 1",
+		},
+		{
+			// Without paths the routing policy has no enclosures to spread
+			// the pieces across.
+			"stripes on nodes without failure domains",
+			"version: 1\npiri:\n  count: 3\ningot:\n  nodes:\n    - stripe: {k: 2, m: 1}\n",
+			"needs piri.failure_domains",
+		},
+		{
+			"fewer nodes than a stripe has pieces",
+			"version: 1\npiri:\n  count: 5\n  failure_domains: true\ningot:\n  nodes:\n    - stripe: {k: 4, m: 2}\n",
+			"needs 6 piri nodes, not 5",
+		},
+		{
+			// RS 1+1 has two pieces, but a body under 5 MiB goes to three
+			// nodes as whole copies.
+			"fewer nodes than the copies of a small body",
+			"version: 1\npiri:\n  count: 2\n  failure_domains: true\ningot:\n  nodes:\n    - stripe: {k: 1, m: 1}\n",
+			"needs 3 piri nodes, not 2",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -289,4 +313,20 @@ func indexOf(s, sub string) int {
 		}
 	}
 	return -1
+}
+
+// The manifest the docs point at for stripes is the RS 2+1 topology its
+// header describes.
+func TestFailureDomainsManifestStoresStripesOfRS21(t *testing.T) {
+	m, err := Parse("../../manifests/piri-3-failure-domains.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, ingots, err := m.ResolveNetworks()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ingots) != 1 || ingots[0].Stripe == nil || *ingots[0].Stripe != (StripeSpec{K: 2, M: 1}) {
+		t.Fatalf("ingots %+v, want one storing stripes of RS 2+1", ingots)
+	}
 }
