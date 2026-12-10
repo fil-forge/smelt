@@ -46,6 +46,8 @@ type config struct {
 
 	// Piri node topology. When nil, a single default node is used.
 	piriNodes []PiriNodeConfig
+	// failureDomains gives each piri node its own enclosure.
+	failureDomains bool
 
 	// Snapshot restore. When set, the stack boots from a saved snapshot's
 	// keys/proofs/chain-state/volumes, skipping contract deploy and piri
@@ -135,6 +137,9 @@ func (c *config) resolveNodes() []manifest.ResolvedPiriNode {
 				DB:   db,
 				Blob: blob,
 			},
+		}
+		if c.failureDomains {
+			resolved[i].Path = manifest.EnclosurePath(i)
 		}
 	}
 	return resolved
@@ -348,6 +353,19 @@ func WithPiriCount(n int) Option {
 func WithPiriNodes(nodes ...PiriNodeConfig) Option {
 	return func(c *config) {
 		c.piriNodes = nodes
+	}
+}
+
+// WithFailureDomains gives each piri node its own enclosure, as smelt.yml's
+// piri.failure_domains does, so the routing policy spreads a stripe's pieces
+// one per node. A stripe needs as many nodes as it has pieces.
+//
+// Example:
+//
+//	s := stack.NewTestStack(t, stack.WithPiriCount(3), stack.WithFailureDomains())
+func WithFailureDomains() Option {
+	return func(c *config) {
+		c.failureDomains = true
 	}
 }
 

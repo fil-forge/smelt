@@ -1,0 +1,15 @@
+# Three piri nodes, each in an enclosure of its own, so the routing policy
+# spreads a stripe of RS 2+1 one piece per node. Use it with:
+#
+#   SMELT_MANIFEST=manifests/piri-3-failure-domains.yml make up
+#
+# A wider scheme needs a node per piece: RS 4+2 needs count: 6.
+# See docs/MULTI_PIRI.md for the manifest schema.
+version: 1
+piri:
+  count: 3
+  failure_domains: true
+  defaults:
+    storage:
+      db: postgres
+      blob: filesystem

@@ -22,6 +22,9 @@
 # piri-N DID listed in /piri-nodes.did, the one-DID-per-line file
 # `smelt generate` writes from smelt.yml for scripts without DID tooling.
 # Only that file is mounted here; the node keys never enter this container.
+# A line may carry the node's failure domain path after `=` (smelt.yml's
+# piri.failure_domains); hilt then spreads stripes across the path's third
+# entry, the enclosure (--level 2).
 # Hilt creates the region's routing policy from the DIDs and pushes it to
 # sprue, so sprue must already know the nodes: compose orders this after
 # upload-init for that reason.
@@ -83,6 +86,11 @@ if [ ! -f "$networks_file" ] || [ ! -s "$networks_file" ]; then
     exit 1
 fi
 
+level_args=""
+case "$nodes" in
+    *=*) level_args="--level 2" ;;
+esac
+
 registered=0
 # IFS is a literal tab: the file's three fields, any of which may be empty.
 while IFS="$(printf '\t')" read -r line_hilt ingot region; do
@@ -102,13 +110,13 @@ while IFS="$(printf '\t')" read -r line_hilt ingot region; do
     # fresh stack (`make clean`) after changing a gateway's name. Any other
     # failure is fatal (note: registration requires a hilt image with did:web
     # resolver support; see systems/hilt/README.md).
-    # shellcheck disable=SC2086  # $nodes is a space-separated list of DIDs
-    if add_err=$(hilt client admin provider add "$ingot_did" "$region" $nodes 2>&1); then
+    # shellcheck disable=SC2086  # $nodes and $level_args are space-separated lists
+    if add_err=$(hilt client admin provider add "$ingot_did" "$region" $nodes $level_args 2>&1); then
         :
     elif echo "$add_err" | grep -q "already registered"; then
         echo "${hilt}-init:   (provider already registered — re-applying nodes)"
         # shellcheck disable=SC2086
-        hilt client admin provider nodes set "$ingot_did" $nodes
+        hilt client admin provider nodes set "$ingot_did" $nodes $level_args
     else
         echo "$add_err" >&2
         exit 1
