@@ -19,7 +19,7 @@ import (
 // windows, so concurrency is bounded via `go test -parallel N` (see
 // e2e.yml, defaulting to 1). The -parallel
 // token is held until each subtest fully completes — including the stack
-// teardown registered by MustNewStack via t.Cleanup — so it caps live
+// teardown registered by NewTestStack via t.Cleanup — so it caps live
 // stacks correctly.
 //
 // piri supports only PostgreSQL, so only the blob backend (filesystem vs
@@ -55,7 +55,7 @@ func TestUploadAndRetrieve(t *testing.T) {
 				opts = append(opts, stack.WithWorkspaceBinaries())
 			}
 
-			s := stack.MustNewStack(t, opts...)
+			s := stack.NewTestStack(t, opts...)
 
 			// Smelt owns ingot's *system definition* (topology, config,
 			// keys); ingot's behavior tests live in the ingot repo

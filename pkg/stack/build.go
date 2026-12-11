@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"testing"
 	"time"
 )
 
@@ -15,10 +14,10 @@ import (
 //
 //	func TestWithLocalChanges(t *testing.T) {
 //	    localPiri := stack.BuildImage(t, "..", "local-piri")
-//	    s := stack.MustNewStack(t, stack.WithPiriImage(localPiri))
+//	    s := stack.NewTestStack(t, stack.WithPiriImage(localPiri))
 //	    // ... test against local changes
 //	}
-func BuildImage(t *testing.T, repoPath string, imageName string) string {
+func BuildImage(t T, repoPath string, imageName string) string {
 	t.Helper()
 
 	// Create unique tag for this test run
@@ -52,9 +51,9 @@ func BuildImage(t *testing.T, repoPath string, imageName string) string {
 //
 //	func TestWithLocalPiri(t *testing.T) {
 //	    localPiri := stack.BuildPiriImage(t, "..") // parent dir is repo root
-//	    s := stack.MustNewStack(t, stack.WithPiriImage(localPiri))
+//	    s := stack.NewTestStack(t, stack.WithPiriImage(localPiri))
 //	}
-func BuildPiriImage(t *testing.T, repoPath string) string {
+func BuildPiriImage(t T, repoPath string) string {
 	t.Helper()
 	return BuildImage(t, repoPath, "local-piri")
 }
@@ -66,30 +65,30 @@ func BuildPiriImage(t *testing.T, repoPath string) string {
 //
 //	func TestWithLocalGuppy(t *testing.T) {
 //	    localGuppy := stack.BuildGuppyImage(t, "..")
-//	    s := stack.MustNewStack(t, stack.WithGuppyImage(localGuppy))
+//	    s := stack.NewTestStack(t, stack.WithGuppyImage(localGuppy))
 //	}
-func BuildGuppyImage(t *testing.T, repoPath string) string {
+func BuildGuppyImage(t T, repoPath string) string {
 	t.Helper()
 	return BuildImage(t, repoPath, "local-guppy")
 }
 
 // BuildIndexerImage builds the indexing-service from a local repo and returns the image tag.
 // The image is automatically cleaned up when the test completes.
-func BuildIndexerImage(t *testing.T, repoPath string) string {
+func BuildIndexerImage(t T, repoPath string) string {
 	t.Helper()
 	return BuildImage(t, repoPath, "local-indexer")
 }
 
 // BuildDelegatorImage builds the delegator from a local repo and returns the image tag.
 // The image is automatically cleaned up when the test completes.
-func BuildDelegatorImage(t *testing.T, repoPath string) string {
+func BuildDelegatorImage(t T, repoPath string) string {
 	t.Helper()
 	return BuildImage(t, repoPath, "local-delegator")
 }
 
 // BuildUploadImage builds the upload service from a local repo and returns the image tag.
 // The image is automatically cleaned up when the test completes.
-func BuildUploadImage(t *testing.T, repoPath string) string {
+func BuildUploadImage(t T, repoPath string) string {
 	t.Helper()
 	return BuildImage(t, repoPath, "local-upload")
 }

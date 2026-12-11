@@ -122,3 +122,24 @@ func TestGenerateKeysReplacesANodesKeyDID(t *testing.T) {
 		t.Fatal("existing key was replaced")
 	}
 }
+
+func TestGenerateKeysWritesEachNodesPathBesideItsDID(t *testing.T) {
+	keysDir := t.TempDir()
+	nodes := []manifest.ResolvedPiriNode{
+		{Name: "piri-0", Index: 0, Path: "any/site/enclosure-a/disk"},
+		{Name: "piri-1", Index: 1, Path: "any/site/enclosure-b/disk"},
+	}
+	hilts, ingots := manifest.DefaultNetworks()
+	if err := GenerateKeys(keysDir, nodes, hilts, ingots, false); err != nil {
+		t.Fatalf("generate: %v", err)
+	}
+
+	got, err := os.ReadFile(filepath.Join(keysDir, PiriNodesFile))
+	if err != nil {
+		t.Fatalf("read piri nodes file: %v", err)
+	}
+	want := "did:web:piri-0%3A3000=any/site/enclosure-a/disk\ndid:web:piri-1%3A3000=any/site/enclosure-b/disk\n"
+	if string(got) != want {
+		t.Fatalf("piri nodes file %q, want %q", got, want)
+	}
+}

@@ -25,14 +25,14 @@ func TestStackFromSnapshot(t *testing.T) {
 	ctx := t.Context()
 
 	start := time.Now()
-	s := stack.MustNewStack(t, stack.WithEmbeddedSnapshot("3-piri-postgres-s3"))
+	s := stack.NewTestStack(t, stack.WithEmbeddedSnapshot("3-piri-postgres-s3"))
 	elapsed := time.Since(start)
 	t.Logf("stack up from snapshot in %s", elapsed)
 
 	// Sanity: every piri in the snapshot's topology responds to readyz.
 	// If registration state hadn't been restored, piri's healthcheck
 	// (hardcoded 180s start_period) would still be pending and
-	// MustNewStack would have timed out in WaitForService. Reaching
+	// NewTestStack would have timed out in WaitForService. Reaching
 	// here at all is strong evidence the snapshot loaded correctly.
 	for i := 0; i < s.PiriCount(); i++ {
 		endpoint := s.PiriEndpointN(i) + "/readyz"

@@ -46,6 +46,9 @@ type PiriSpec struct {
 	Count    int            `yaml:"count,omitempty"`
 	Defaults PiriDefaults   `yaml:"defaults,omitempty"`
 	Nodes    []PiriNodeSpec `yaml:"nodes,omitempty"`
+	// FailureDomains gives each node its own enclosure, so the routing
+	// policy spreads a stripe's pieces one per node.
+	FailureDomains bool `yaml:"failure_domains,omitempty"`
 }
 
 // PiriDefaults are inherited by every node unless overridden.
@@ -94,6 +97,9 @@ type ResolvedPiriNode struct {
 	Index   int
 	Image   string
 	Storage StorageSpec
+	// Path is the node's failure domain path, region/site/enclosure/disk,
+	// or empty when the manifest declares no failure domains.
+	Path string
 }
 
 // piriPort is the port every piri node listens on inside the stack.
@@ -172,10 +178,21 @@ func (m *Manifest) Resolve() ([]ResolvedPiriNode, error) {
 			return nil, fmt.Errorf("manifest: node %q: %w", r.Name, err)
 		}
 
+		if spec.FailureDomains {
+			r.Path = EnclosurePath(i)
+		}
+
 		resolved[i] = r
 	}
 
 	return resolved, nil
+}
+
+// EnclosurePath is the failure domain path of the node at index i when every
+// node has an enclosure of its own. systems/hilt/register-provider.sh spreads
+// stripes across the third entry, the enclosure.
+func EnclosurePath(i int) string {
+	return fmt.Sprintf("local/site-0/enclosure-%d/disk-0", i)
 }
 
 // mergeS3 overlays node fields on the defaults, field by field. It returns

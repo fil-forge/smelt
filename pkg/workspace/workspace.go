@@ -50,7 +50,7 @@ var Services = map[string]serviceBuild{
 	// `skiff` selects Curio's FFI-free variants, as piri's Dockerfile does;
 	// without it the build pulls in filecoin-ffi and needs cgo and pkg-config.
 	"piri":            {moduleDir: "piri", buildTarget: "./cmd", buildTags: []string{"skiff"}, binPath: "/usr/bin/piri"},
-	"upload":          {moduleDir: "sprue", buildTarget: "./cmd/main.go", binPath: "/usr/bin/sprue", alsoBinIn: []string{"upload-init"}},
+	"upload":          {moduleDir: "sprue", buildTarget: "./cmd", binPath: "/usr/bin/sprue", alsoBinIn: []string{"upload-init"}},
 	"signing-service": {moduleDir: "piri-signing-service", buildTarget: ".", binPath: "/usr/bin/signer"},
 	"indexer":         {moduleDir: "indexing-service", buildTarget: "./cmd", binPath: "/usr/bin/indexer"},
 	"delegator":       {moduleDir: "delegator", buildTarget: ".", binPath: "/usr/bin/registrar", alsoBinIn: []string{"delegator-init"}},

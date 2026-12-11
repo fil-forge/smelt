@@ -3,6 +3,8 @@ package stack
 import (
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/fil-forge/smelt"
@@ -11,8 +13,8 @@ import (
 )
 
 func TestExtractFiles(t *testing.T) {
-	tempDir, err := extractFiles(t)
-	if err != nil {
+	tempDir := t.TempDir()
+	if err := extractFiles(tempDir); err != nil {
 		t.Fatalf("extractFiles failed: %v", err)
 	}
 
@@ -212,6 +214,20 @@ func TestResolveNodes(t *testing.T) {
 			t.Errorf("node 1: expected postgres/filesystem, got %s/%s", nodes[1].Storage.DB, nodes[1].Storage.Blob)
 		}
 	})
+
+	t.Run("WithFailureDomains", func(t *testing.T) {
+		cfg := defaultConfig()
+		WithPiriCount(2)(cfg)
+		WithFailureDomains()(cfg)
+		var got []string
+		for _, n := range cfg.resolveNodes() {
+			got = append(got, n.Path)
+		}
+		want := []string{manifest.EnclosurePath(0), manifest.EnclosurePath(1)}
+		if !slices.Equal(got, want) {
+			t.Fatalf("paths %q, want %q", got, want)
+		}
+	})
 }
 
 // composeServices reads the root compose file's own services and those of
@@ -245,5 +261,14 @@ func TestComposeServices(t *testing.T) {
 		if !got[name] {
 			t.Errorf("missing %q in %v", name, got)
 		}
+	}
+}
+
+func TestValidateSnapshotOptionsRefusesFailureDomains(t *testing.T) {
+	cfg := defaultConfig()
+	WithFailureDomains()(cfg)
+	err := validateSnapshotOptions(cfg)
+	if err == nil || !strings.Contains(err.Error(), "WithFailureDomains") {
+		t.Fatalf("error %v, want one naming WithFailureDomains", err)
 	}
 }

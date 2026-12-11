@@ -3,6 +3,7 @@ package manifest
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -274,5 +275,51 @@ func TestResolveManifestPathPrecedence(t *testing.T) {
 				t.Errorf("got (%q, %q), want (%q, %q)", path, source, tc.wantPath, tc.wantSource)
 			}
 		})
+	}
+}
+
+func TestResolveGivesEachNodeItsOwnEnclosureWithFailureDomains(t *testing.T) {
+	m, err := ParseBytes([]byte(`
+version: 1
+piri:
+  count: 3
+  failure_domains: true
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	nodes, err := m.Resolve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, n := range nodes {
+		got = append(got, n.Path)
+	}
+	want := []string{
+		"local/site-0/enclosure-0/disk-0",
+		"local/site-0/enclosure-1/disk-0",
+		"local/site-0/enclosure-2/disk-0",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("paths %q, want %q", got, want)
+	}
+}
+
+func TestResolveGivesNoPathsWithoutFailureDomains(t *testing.T) {
+	m, err := ParseBytes([]byte("version: 1\npiri:\n  count: 2\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	nodes, err := m.Resolve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, n := range nodes {
+		got = append(got, n.Path)
+	}
+	if want := []string{"", ""}; !slices.Equal(got, want) {
+		t.Fatalf("paths %q, want %q", got, want)
 	}
 }

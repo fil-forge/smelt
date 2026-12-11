@@ -156,6 +156,19 @@ Account 1 is reserved for the signing-service payer. This limits the maximum to 
 
 **Removing a node:** Edit `smelt.yml` to remove a node, then run `make up`. Docker Compose's `--remove-orphans` flag detects that the removed service is no longer in the compose files and stops its container. The data volume is preserved (use `make clean` to remove volumes).
 
+### Failure Domains
+
+`failure_domains: true` under `piri` gives each node an enclosure of its own, the failure domain path `local/site-0/enclosure-<N>/disk-0`, and registers the nodes with hilt to spread stripes across enclosures (`--level 2`). The routing policy then places each piece of an erasure-coded stripe on a different node, so a stripe needs at least as many nodes as it has pieces: 3 for RS 2+1, 6 for RS 4+2.
+
+```yaml
+version: 1
+piri:
+  count: 3
+  failure_domains: true
+```
+
+`manifests/piri-3-failure-domains.yml` is that topology. Hilt and the upload service must know failure domain paths, which their `:main` images published since 2026-12-07 do; `make pull` refreshes an older cached one (hilt-init then fails with `unknown flag: --level`). Turn it on for a fresh stack (`make clean` first): the paths reach hilt only when hilt-init registers the nodes.
+
 ## Design
 
 ### Package Structure
@@ -194,13 +207,16 @@ The `pkg/stack/` package supports multi-piri via new options:
 
 ```go
 // 3 identical nodes with default storage
-s := stack.MustNewStack(t, stack.WithPiriCount(3))
+s := stack.NewTestStack(t, stack.WithPiriCount(3))
 
 // Heterogeneous nodes
-s := stack.MustNewStack(t, stack.WithPiriNodes(
+s := stack.NewTestStack(t, stack.WithPiriNodes(
     stack.PiriNodeConfig{Postgres: true, S3: true},
     stack.PiriNodeConfig{},
 ))
+
+// Each node in its own enclosure, for erasure-coded stripes
+s := stack.NewTestStack(t, stack.WithPiriCount(3), stack.WithFailureDomains())
 
 // Access endpoints
 s.PiriEndpointN(0)   // piri-0

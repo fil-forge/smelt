@@ -1,10 +1,14 @@
 // Package stack provides a simple API for spinning up the complete Forge
 // network in Go tests using testcontainers-go.
 //
+// NewTestStack ties a stack to one test, which tears it down when it ends.
+// NewStack boots one whose lifetime the caller owns, so a test binary can
+// share it across tests and Close it from TestMain.
+//
 // Example usage:
 //
 //	func TestUploadFlow(t *testing.T) {
-//	    s := stack.MustNewStack(t,
+//	    s := stack.NewTestStack(t,
 //	        stack.WithPiriImage("my-piri:test"),
 //	    )
 //
@@ -17,6 +21,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"log"
 	"maps"
 	"os"
 	osexec "os/exec"
@@ -24,7 +29,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"testing"
 	"time"
 
 	"github.com/docker/docker/pkg/stdcopy"
@@ -42,10 +46,17 @@ import (
 
 // Stack represents a running Forge network.
 type Stack struct {
-	t       *testing.T
+	// logf reports progress; fatalf reports an endpoint lookup that failed:
+	// the test's Logf and Fatalf under NewTestStack, the WithLogf function
+	// and a panic under NewStack, which has no test to fail.
+	logf    func(format string, args ...any)
+	fatalf  func(format string, args ...any)
 	compose compose.ComposeStack
 	tempDir string
 	cfg     *config
+	// projectName is the compose project, stackProjectPrefix plus the
+	// sanitized test or NewStack name.
+	projectName string
 	// The topology this stack was started with. A snapshot brings its own,
 	// so the services are not always named hilt and ingot, and there is not
 	// always one of each.
@@ -54,17 +65,98 @@ type Stack struct {
 	ingots    []manifest.ResolvedIngot
 }
 
-// NewStack creates and starts a complete Forge network.
-// Returns error if startup fails. Cleanup is automatically registered via t.Cleanup().
-func NewStack(ctx context.Context, t *testing.T, opts ...Option) (*Stack, error) {
+// T is the part of a test NewTestStack and the image builders use.
+// *testing.T and *testing.B satisfy it; taking the interface keeps the
+// testing package out of programs that only use NewStack.
+type T interface {
+	Helper()
+	Name() string
+	Logf(format string, args ...any)
+	Fatalf(format string, args ...any)
+	Failed() bool
+	Cleanup(func())
+}
+
+// NewTestStack creates and starts a complete Forge network for the test t,
+// named after it, and tears it down when t ends, writing every container's
+// logs to t first if t failed. A stack that fails to start is torn down and
+// fails t.
+func NewTestStack(t T, opts ...Option) *Stack {
+	t.Helper()
+	cfg := newConfig(opts)
+	stack, err := start(context.Background(), t.Name(), cfg, t.Logf, t.Fatalf)
+	if err != nil {
+		t.Fatalf("smeltery: failed to create stack: %v", err)
+	}
+	t.Cleanup(func() {
+		// Dump container logs BEFORE teardown so CI has something to
+		// look at when a test failed. The subsequent Close removes the
+		// containers, and our workflow's post-run log-dump step finds
+		// nothing. Going through t.Log routes output into the test's own
+		// stream.
+		if t.Failed() {
+			dumpProjectLogs(t.Logf, stack.projectName)
+		}
+		if cfg.keepOnFailure && t.Failed() {
+			t.Logf("smeltery: keeping stack running due to test failure (tempDir: %s)", stack.tempDir)
+			return
+		}
+		closeCtx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		if err := stack.Close(closeCtx); err != nil {
+			t.Logf("smeltery: stack cleanup failed: %v", err)
+		}
+	})
+	return stack
+}
+
+// NewStack creates and starts a complete Forge network that lives until Close:
+// nothing tears it down when a test ends, so a test binary can share one stack
+// across its tests and Close it from TestMain once they have run. name sets
+// the compose project (smeltery-<name>), so it must be unique among the stacks
+// on the Docker host. Progress goes to the WithLogf function, log.Printf by
+// default. A stack that fails to start is torn down before NewStack returns,
+// after its containers' logs are written, unless WithKeepOnFailure is set.
+//
+// The endpoint accessors (IngotEndpoint and the like) panic when a lookup
+// fails, since there is no test to fail.
+func NewStack(ctx context.Context, name string, opts ...Option) (*Stack, error) {
+	cfg := newConfig(opts)
+	logf := cfg.logf
+	if logf == nil {
+		logf = log.Printf
+	}
+	return start(ctx, name, cfg, logf, func(format string, args ...any) {
+		panic(fmt.Sprintf(format, args...))
+	})
+}
+
+func newConfig(opts []Option) *config {
 	cfg := defaultConfig()
 	for _, opt := range opts {
 		opt(cfg)
 	}
+	return cfg
+}
 
-	// 1. Extract embedded files to temp directory
-	tempDir, err := extractFiles(t)
+// start boots the stack NewTestStack and NewStack return. On failure it writes the
+// containers' logs and tears the stack down (or keeps it, under
+// WithKeepOnFailure) before returning the error.
+func start(ctx context.Context, name string, cfg *config, logf, fatalf func(string, ...any)) (*Stack, error) {
+	// 1. Extract embedded files to a temp directory, which Close removes.
+	tempDir, err := os.MkdirTemp("", "smeltery-")
 	if err != nil {
+		return nil, fmt.Errorf("create temp dir: %w", err)
+	}
+	// Until the Stack exists, a failure removes the temp dir here; after,
+	// Close (or fail) owns it.
+	ownsTempDir := true
+	defer func() {
+		if ownsTempDir {
+			_ = os.RemoveAll(tempDir)
+		}
+	}()
+	if err := extractFiles(tempDir); err != nil {
 		return nil, fmt.Errorf("extract files: %w", err)
 	}
 
@@ -127,7 +219,7 @@ func NewStack(ctx context.Context, t *testing.T, opts ...Option) (*Stack, error)
 		if err := generate.GenerateKeys(filepath.Join(tempDir, "generated", "keys"), resolvedNodes, resolvedHilts, resolvedIngots, false); err != nil {
 			return nil, fmt.Errorf("generate missing keys: %w", err)
 		}
-		t.Logf("smeltery: booting from snapshot %s (%d piri node(s), %d volume(s))",
+		logf("smeltery: booting from snapshot %s (%d piri node(s), %d volume(s))",
 			snapDir, len(resolvedNodes), len(snapDesc.Volumes))
 	} else {
 		resolvedNodes = cfg.resolveNodes()
@@ -190,14 +282,14 @@ func NewStack(ctx context.Context, t *testing.T, opts ...Option) (*Stack, error)
 
 	// Binary injection: build any workspace-selected services and/or use
 	// explicitly-provided binaries, then mount them over the published images.
-	overridePath, err := maybeBinaryOverride(t, tempDir, cfg, resolvedNodes, resolvedHilts, resolvedIngots)
+	overridePath, err := maybeBinaryOverride(logf, tempDir, cfg, resolvedNodes, resolvedHilts, resolvedIngots)
 	if err != nil {
 		return nil, err
 	}
 	if overridePath != "" {
 		composeFiles = append(composeFiles, overridePath)
 	}
-	envPath, err := maybeEnvOverride(t, tempDir, cfg, instances(resolvedNodes, resolvedHilts, resolvedIngots))
+	envPath, err := maybeEnvOverride(logf, tempDir, cfg, instances(resolvedNodes, resolvedHilts, resolvedIngots))
 	if err != nil {
 		return nil, err
 	}
@@ -206,9 +298,10 @@ func NewStack(ctx context.Context, t *testing.T, opts ...Option) (*Stack, error)
 	}
 
 	// 7. Create compose stack with optional profiles. The project name is
-	// deterministic per-test so we know volume names in advance — required
-	// for snapshot-based restore to populate volumes BEFORE compose.Up.
-	projectName := "smeltery-" + sanitizeTestName(t.Name())
+	// deterministic per test (or Start name) so we know volume names in
+	// advance — required for snapshot-based restore to populate volumes
+	// BEFORE compose.Up.
+	projectName := stackProjectPrefix + sanitizeTestName(name)
 	composeOpts := []compose.ComposeStackOption{
 		compose.StackIdentifier(projectName),
 		compose.WithStackFiles(composeFiles...),
@@ -220,39 +313,35 @@ func NewStack(ctx context.Context, t *testing.T, opts ...Option) (*Stack, error)
 	}
 
 	stack := &Stack{
-		t:         t,
-		compose:   composeStack,
-		tempDir:   tempDir,
-		cfg:       cfg,
-		piriNodes: resolvedNodes,
-		hilts:     resolvedHilts,
-		ingots:    resolvedIngots,
+		logf:        logf,
+		fatalf:      fatalf,
+		compose:     composeStack,
+		tempDir:     tempDir,
+		cfg:         cfg,
+		projectName: projectName,
+		piriNodes:   resolvedNodes,
+		hilts:       resolvedHilts,
+		ingots:      resolvedIngots,
 	}
+	ownsTempDir = false
 
-	// Register cleanup BEFORE compose.Up. If Up fails (e.g., a container
-	// healthcheck times out), the half-started stack still needs tearing
-	// down — otherwise it leaks containers into the developer's Docker.
-	// t.Cleanup runs whether the test passes, fails, or returns early.
-	t.Cleanup(func() {
-		// Dump container logs BEFORE teardown so CI has something to
-		// look at when a stack failed to come up. The subsequent
-		// stack.Close (or Ryuk, when the test process exits) removes
-		// the containers, and our workflow's post-run log-dump step
-		// finds nothing. Going through t.Log routes output into the
-		// test's own stream.
-		if t.Failed() {
-			dumpProjectLogs(t, projectName)
-		}
-		if cfg.keepOnFailure && t.Failed() {
-			t.Logf("smeltery: keeping stack running due to test failure (tempDir: %s)", tempDir)
-			return
+	// From here a failure may leave a half-started stack (e.g. a container
+	// healthcheck timed out), which still needs tearing down — otherwise it
+	// leaks containers into the developer's Docker. Its logs go out first,
+	// while the containers still exist.
+	fail := func(err error) (*Stack, error) {
+		dumpProjectLogs(logf, projectName)
+		if cfg.keepOnFailure {
+			logf("smeltery: keeping stack running after a failed start (tempDir: %s)", tempDir)
+			return nil, err
 		}
 		closeCtx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
-		if err := stack.Close(closeCtx); err != nil {
-			t.Logf("smeltery: stack cleanup failed: %v", err)
+		if cerr := stack.Close(closeCtx); cerr != nil {
+			logf("smeltery: stack cleanup failed: %v", cerr)
 		}
-	})
+		return nil, err
+	}
 
 	// 7b. If restoring from snapshot, pre-populate docker volumes so they
 	// exist with the expected labels and content before compose.Up.
@@ -260,7 +349,7 @@ func NewStack(ctx context.Context, t *testing.T, opts ...Option) (*Stack, error)
 		volsSrc := filepath.Join(snapDir, "volumes")
 		for _, v := range snapDesc.Volumes {
 			if err := snapshot.RestoreVolume(ctx, projectName, v, volsSrc); err != nil {
-				return nil, fmt.Errorf("restore volume %s: %w", v, err)
+				return fail(fmt.Errorf("restore volume %s: %w", v, err))
 			}
 		}
 	}
@@ -302,25 +391,13 @@ func NewStack(ctx context.Context, t *testing.T, opts ...Option) (*Stack, error)
 			wait.ForHTTP("/readyz").WithPort("3000/tcp").WithStartupTimeout(3*time.Minute))
 	}
 
-	// Up failures propagate up; the t.Cleanup registered above handles
-	// teardown so no matter where Up fails (container healthcheck, wait
-	// timeout, docker daemon hiccup), the half-started stack gets cleaned
-	// up at test end.
+	// Wherever Up fails (container healthcheck, wait timeout, docker
+	// daemon hiccup), fail tears the half-started stack down.
 	if err := waitStack.Up(startCtx, compose.Wait(true)); err != nil {
-		return nil, fmt.Errorf("start stack: %w", err)
+		return fail(fmt.Errorf("start stack: %w", err))
 	}
 
 	return stack, nil
-}
-
-// MustNewStack creates and starts a network, calling t.Fatal on error.
-func MustNewStack(t *testing.T, opts ...Option) *Stack {
-	t.Helper()
-	stack, err := NewStack(context.Background(), t, opts...)
-	if err != nil {
-		t.Fatalf("smeltery: failed to create stack: %v", err)
-	}
-	return stack
 }
 
 // Logs returns the logs for a service.
@@ -380,8 +457,9 @@ func (s *Stack) Exec(ctx context.Context, service string, args ...string) (stdou
 	return stdout, stderr, nil
 }
 
-// Close shuts down the stack and cleans up resources.
-// This is called automatically via t.Cleanup(), but can be called manually.
+// Close shuts down the stack, removing its containers, volumes and temp
+// directory. NewTestStack's stacks call it when their test ends; a NewStack
+// stack's owner must call it.
 func (s *Stack) Close(ctx context.Context) error {
 	if s.compose == nil {
 		return nil
@@ -391,16 +469,27 @@ func (s *Stack) Close(ctx context.Context) error {
 		compose.RemoveVolumes(true),
 	)
 	// Blockchain's SIGTERM trap writes the /output scratch files as root.
-	// Without this chown, t.TempDir cleanup hits unlinkat EPERM and leaks
-	// the tempDir on disk. Best-effort — a cleanup failure here isn't
-	// worth failing the test over.
+	// Without this chown, removing the temp dir hits unlinkat EPERM and
+	// leaks it on disk. Best-effort — a cleanup failure here isn't worth
+	// failing the test over.
 	s.chownScratchToHostUser(ctx)
+	if rerr := os.RemoveAll(s.tempDir); rerr != nil {
+		s.logf("smeltery: removing %s: %v", s.tempDir, rerr)
+	}
 	return err
 }
 
+// DumpLogs writes each container's state and its last 200 log lines to the
+// stack's log function. NewTestStack does this when its test fails; the owner
+// of a NewStack stack calls it when the tests using the stack fail, before
+// Close removes the containers.
+func (s *Stack) DumpLogs() {
+	dumpProjectLogs(s.logf, s.projectName)
+}
+
 // chownScratchToHostUser runs a busybox container as root to chown the
-// scratch dir contents back to the host user, so `t.TempDir()`'s
-// post-test cleanup can unlink them. Docker bind mounts preserve host
+// scratch dir contents back to the host user, so Close can remove the temp
+// dir. Docker bind mounts preserve host
 // UID/GID, so chown inside the container changes the host file's owner.
 func (s *Stack) chownScratchToHostUser(ctx context.Context) {
 	scratchDir := filepath.Join(s.tempDir, "generated", "snapshot-scratch")
@@ -423,15 +512,15 @@ func (s *Stack) PiriEndpointN(index int) string {
 	name := fmt.Sprintf("piri-%d", index)
 	container, err := s.compose.ServiceContainer(context.Background(), name)
 	if err != nil {
-		s.t.Fatalf("get %s container: %v", name, err)
+		s.fatalf("get %s container: %v", name, err)
 	}
 	host, err := container.Host(context.Background())
 	if err != nil {
-		s.t.Fatalf("get %s host: %v", name, err)
+		s.fatalf("get %s host: %v", name, err)
 	}
 	port, err := container.MappedPort(context.Background(), "3000/tcp")
 	if err != nil {
-		s.t.Fatalf("get %s port: %v", name, err)
+		s.fatalf("get %s port: %v", name, err)
 	}
 	return fmt.Sprintf("http://%s:%s", host, port.Port())
 }
@@ -445,15 +534,15 @@ func (s *Stack) PiriCount() int {
 func (s *Stack) EmailEndpoint() string {
 	container, err := s.compose.ServiceContainer(context.Background(), "email")
 	if err != nil {
-		s.t.Fatalf("getting email container: %v", err)
+		s.fatalf("getting email container: %v", err)
 	}
 	host, err := container.Host(context.Background())
 	if err != nil {
-		s.t.Fatalf("getting email host: %v", err)
+		s.fatalf("getting email host: %v", err)
 	}
 	port, err := container.MappedPort(context.Background(), "80/tcp")
 	if err != nil {
-		s.t.Fatalf("getting email port: %v", err)
+		s.fatalf("getting email port: %v", err)
 	}
 	return fmt.Sprintf("http://%s:%s", host, port.Port())
 }
@@ -471,18 +560,18 @@ func (s *Stack) IngotEndpoint() string {
 	name := s.ingots[0].Name
 	container, err := s.compose.ServiceContainer(context.Background(), name)
 	if err != nil {
-		s.t.Fatalf("getting %s container: %v", name, err)
+		s.fatalf("getting %s container: %v", name, err)
 	}
 	host, err := container.Host(context.Background())
 	if err != nil {
-		s.t.Fatalf("getting %s host: %v", name, err)
+		s.fatalf("getting %s host: %v", name, err)
 	}
 	if host == "localhost" {
 		host = "127.0.0.1"
 	}
 	port, err := container.MappedPort(context.Background(), "80/tcp")
 	if err != nil {
-		s.t.Fatalf("getting %s port: %v", name, err)
+		s.fatalf("getting %s port: %v", name, err)
 	}
 	return fmt.Sprintf("http://%s:%s", host, port.Port())
 }
@@ -491,15 +580,15 @@ func (s *Stack) IngotEndpoint() string {
 func (s *Stack) SwarfEndpoint() string {
 	container, err := s.compose.ServiceContainer(context.Background(), "swarf")
 	if err != nil {
-		s.t.Fatalf("getting swarf container: %v", err)
+		s.fatalf("getting swarf container: %v", err)
 	}
 	host, err := container.Host(context.Background())
 	if err != nil {
-		s.t.Fatalf("getting swarf host: %v", err)
+		s.fatalf("getting swarf host: %v", err)
 	}
 	port, err := container.MappedPort(context.Background(), "80/tcp")
 	if err != nil {
-		s.t.Fatalf("getting swarf port: %v", err)
+		s.fatalf("getting swarf port: %v", err)
 	}
 	return fmt.Sprintf("http://%s:%s", host, port.Port())
 }
@@ -512,15 +601,15 @@ func (s *Stack) HiltEndpoint() string {
 	name := s.hilts[0].Name
 	container, err := s.compose.ServiceContainer(context.Background(), name)
 	if err != nil {
-		s.t.Fatalf("getting %s container: %v", name, err)
+		s.fatalf("getting %s container: %v", name, err)
 	}
 	host, err := container.Host(context.Background())
 	if err != nil {
-		s.t.Fatalf("getting %s host: %v", name, err)
+		s.fatalf("getting %s host: %v", name, err)
 	}
 	port, err := container.MappedPort(context.Background(), "80/tcp")
 	if err != nil {
-		s.t.Fatalf("getting %s port: %v", name, err)
+		s.fatalf("getting %s port: %v", name, err)
 	}
 	return fmt.Sprintf("http://%s:%s", host, port.Port())
 }
@@ -544,7 +633,7 @@ func (s *Stack) HiltPartnerKey() string {
 // and writes a compose override mounting them — plus any explicitly-provided
 // binaries (WithServiceBinary / WithPiriBinary) — over the published images.
 // Returns "" when there are no binaries to inject.
-func maybeBinaryOverride(t *testing.T, tempDir string, cfg *config, nodes []manifest.ResolvedPiriNode, hilts []manifest.ResolvedHilt, ingots []manifest.ResolvedIngot) (string, error) {
+func maybeBinaryOverride(logf func(string, ...any), tempDir string, cfg *config, nodes []manifest.ResolvedPiriNode, hilts []manifest.ResolvedHilt, ingots []manifest.ResolvedIngot) (string, error) {
 	bins := map[string]string{}
 
 	if cfg.workspaceBinaries {
@@ -558,7 +647,7 @@ func maybeBinaryOverride(t *testing.T, tempDir string, cfg *config, nodes []mani
 				return "", fmt.Errorf("workspace binaries: %w", err)
 			}
 			bins[svc] = path
-			t.Logf("smeltery: built %s from local source (%s)", svc, path)
+			logf("smeltery: built %s from local source (%s)", svc, path)
 		}
 	}
 
@@ -572,7 +661,7 @@ func maybeBinaryOverride(t *testing.T, tempDir string, cfg *config, nodes []mani
 			return "", fmt.Errorf("%s binary not found at %s: %w", svc, abs, err)
 		}
 		bins[svc] = abs
-		t.Logf("smeltery: mounting %s binary from %s", svc, abs)
+		logf("smeltery: mounting %s binary from %s", svc, abs)
 	}
 
 	configs := map[string]string{}
@@ -585,7 +674,7 @@ func maybeBinaryOverride(t *testing.T, tempDir string, cfg *config, nodes []mani
 			return "", fmt.Errorf("%s config not found at %s: %w", svc, abs, err)
 		}
 		configs[svc] = abs
-		t.Logf("smeltery: mounting %s config from %s", svc, abs)
+		logf("smeltery: mounting %s config from %s", svc, abs)
 	}
 
 	if len(bins) == 0 && len(configs) == 0 {
@@ -661,7 +750,7 @@ func instances(nodes []manifest.ResolvedPiriNode, hilts []manifest.ResolvedHilt,
 
 // maybeEnvOverride writes a compose override setting the environment
 // variables given with WithServiceEnv. Returns "" when there are none.
-func maybeEnvOverride(t *testing.T, tempDir string, cfg *config, inst workspace.Instances) (string, error) {
+func maybeEnvOverride(logf func(string, ...any), tempDir string, cfg *config, inst workspace.Instances) (string, error) {
 	if len(cfg.serviceEnv) == 0 {
 		return "", nil
 	}
@@ -675,7 +764,7 @@ func maybeEnvOverride(t *testing.T, tempDir string, cfg *config, inst workspace.
 	}
 	for svc, vars := range cfg.serviceEnv {
 		names := slices.Sorted(maps.Keys(vars))
-		t.Logf("smeltery: setting %s environment: %s", svc, strings.Join(names, ", "))
+		logf("smeltery: setting %s environment: %s", svc, strings.Join(names, ", "))
 	}
 	path := filepath.Join(tempDir, "compose.env.yml")
 	if err := os.WriteFile(path, data, 0644); err != nil {

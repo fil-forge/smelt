@@ -7,7 +7,8 @@
 # piri service waits for this container to finish.
 #
 # The DIDs come from /piri-nodes.did, the one-DID-per-line file
-# `smelt generate` writes from smelt.yml. The delegator's own
+# `smelt generate` writes from smelt.yml; a line's failure domain path after
+# `=`, which only hilt reads, is dropped. The delegator's own
 # `store allow-did` command writes them through the same config file the
 # server reads, so the allow list lives wherever the delegator's store does.
 # The command is idempotent, so re-runs (every `make up`, a snapshot boot,
@@ -25,7 +26,7 @@ if [ ! -s "$nodes_file" ]; then
 fi
 
 allowed=0
-for did in $(tr -d '\r' < "$nodes_file"); do
+for did in $(tr -d '\r' < "$nodes_file" | cut -d= -f1); do
     echo "delegator-init: allowing ${did}"
     /usr/bin/registrar --config /.delegator.yaml store allow-did "$did"
     allowed=$((allowed + 1))
