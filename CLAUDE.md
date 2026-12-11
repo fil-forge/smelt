@@ -113,7 +113,7 @@ piri:
     # Add more nodes for multi-provider scenarios (up to 9 total)
 ```
 
-For erasure-coded stripes, `failure_domains: true` under `piri` gives each node its own enclosure (`stack.WithFailureDomains()` in Go tests); a stripe needs a node per piece, so RS 2+1 needs three (`manifests/piri-3-failure-domains.yml`).
+For erasure-coded stripes, `failure_domains: true` under `piri` gives each node its own enclosure (`stack.WithFailureDomains()` in Go tests); a stripe needs a node per piece, so RS 2+1 needs three. An ingot stores bodies as stripes only when its `stripe: {k, m}` field sets the scheme (`stack.WithIngotStripe(k, m)`); `manifests/piri-3-failure-domains.yml` is the RS 2+1 topology.
 
 Running `make generate` (or implicitly `make up`) regenerates `generated/compose/piri.yml`, `hilt.yml` and `ingot.yml`, the per-instance configs under `generated/ingot/` and `generated/openbao/`, and any new keys. The Makefile has a file-target rule that reruns the generator whenever `smelt.yml` or any file under `cmd/smelt/`, `pkg/generate/`, or `pkg/manifest/` changes, so compose-invoking targets transparently stay in sync on fresh checkouts and post-`nuke` states.
 
@@ -325,8 +325,8 @@ s := stack.NewTestStack(t, stack.WithPiriNodes(
     stack.PiriNodeConfig{S3: true},  // piri-1: s3
 ))
 
-// Each node in its own enclosure, for erasure-coded stripes
-s := stack.NewTestStack(t, stack.WithPiriCount(3), stack.WithFailureDomains())
+// Each node in its own enclosure, and an ingot that stores stripes of RS 2+1
+s := stack.NewTestStack(t, stack.WithPiriCount(3), stack.WithFailureDomains(), stack.WithIngotStripe(2, 1))
 
 // Access per-node endpoints
 s.PiriEndpointN(0)    // piri-0

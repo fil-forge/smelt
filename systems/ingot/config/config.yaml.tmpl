@@ -5,7 +5,7 @@
 # /etc/ingot/config.yaml. Env overrides use the INGOT_ prefix (e.g.
 # INGOT_LOG_LEVEL). Everything that differs between gateways is a field
 # below: the region, the identity, the database, the hilt that authorizes
-# the gateway and the vault holding the region KEK.
+# the gateway, the vault holding the region KEK and the erasure coding scheme.
 
 # S3 listener — bind 0.0.0.0 so other containers / the host port can reach it.
 # Port 80 inside the compose network: {{.DID}} resolves to
@@ -16,6 +16,14 @@ addr: "0.0.0.0:80"
 region: {{.Region}}
 data_dir: /data
 log_level: info
+{{- if .Stripe}}
+
+# Erasure coding, from the gateway's stripe field in smelt.yml: each body is
+# stored as Reed-Solomon stripes of stripe_k data and stripe_m parity pieces,
+# one piece per piri node, and a body under 5 MiB as three whole copies.
+stripe_k: {{.Stripe.K}}
+stripe_m: {{.Stripe.M}}
+{{- end}}
 
 # Local blob budget in bytes; 0 is none. INGOT_LOCAL_BLOB_MAX_BYTES, passed
 # through in compose.yml, sets it. The key is here too because ingot builds

@@ -160,14 +160,21 @@ Account 1 is reserved for the signing-service payer. This limits the maximum to 
 
 `failure_domains: true` under `piri` gives each node an enclosure of its own, the failure domain path `local/site-0/enclosure-<N>/disk-0`, and registers the nodes with hilt to spread stripes across enclosures (`--level 2`). The routing policy then places each piece of an erasure-coded stripe on a different node, so a stripe needs at least as many nodes as it has pieces: 3 for RS 2+1, 6 for RS 4+2.
 
+Ingot stores bodies as stripes only when its `stripe` field sets the scheme, Reed-Solomon `k` data and `m` parity pieces; without it every body is a plain blob. A body of 5 MiB or more is coded, and a smaller one is stored as three whole copies, so a gateway that codes needs at least three nodes whatever its scheme. Resolving the manifest fails when the nodes have no failure domains or are too few for the scheme.
+
 ```yaml
 version: 1
 piri:
   count: 3
   failure_domains: true
+ingot:
+  nodes:
+    - stripe:
+        k: 2
+        m: 1
 ```
 
-`manifests/piri-3-failure-domains.yml` is that topology. Hilt and the upload service must know failure domain paths, which their `:main` images published since 2026-12-07 do; `make pull` refreshes an older cached one (hilt-init then fails with `unknown flag: --level`). Turn it on for a fresh stack (`make clean` first): the paths reach hilt only when hilt-init registers the nodes.
+`manifests/piri-3-failure-domains.yml` is that topology. Ingot reads the scheme from builds carrying fil-forge/ingot#502; an older image ignores it and stores blobs. Hilt and the upload service must know failure domain paths, which their `:main` images published since 2026-12-07 do; `make pull` refreshes an older cached one (hilt-init then fails with `unknown flag: --level`). Turn it on for a fresh stack (`make clean` first): the paths reach hilt only when hilt-init registers the nodes.
 
 ## Design
 
@@ -215,8 +222,8 @@ s := stack.NewTestStack(t, stack.WithPiriNodes(
     stack.PiriNodeConfig{},
 ))
 
-// Each node in its own enclosure, for erasure-coded stripes
-s := stack.NewTestStack(t, stack.WithPiriCount(3), stack.WithFailureDomains())
+// Each node in its own enclosure, and an ingot that stores stripes of RS 2+1
+s := stack.NewTestStack(t, stack.WithPiriCount(3), stack.WithFailureDomains(), stack.WithIngotStripe(2, 1))
 
 // Access endpoints
 s.PiriEndpointN(0)   // piri-0

@@ -61,6 +61,16 @@ type IngotNodeSpec struct {
 	// its S3 requests. Empty means the first hilt, so a single-network
 	// manifest never has to say it.
 	Hilt string `yaml:"hilt,omitempty"`
+	// Stripe makes the gateway store bodies as erasure coding stripes.
+	// Unset, it stores them as plain blobs.
+	Stripe *StripeSpec `yaml:"stripe,omitempty"`
+}
+
+// StripeSpec is a gateway's erasure coding scheme: Reed-Solomon stripes of K
+// data pieces and M parity pieces, ingot's stripe_k and stripe_m.
+type StripeSpec struct {
+	K int `yaml:"k"`
+	M int `yaml:"m"`
 }
 
 // ResolvedHilt is one fully resolved tenant-management service.
@@ -83,6 +93,9 @@ type ResolvedIngot struct {
 	Region string
 	// Hilt is the name of the hilt serving this gateway.
 	Hilt string
+	// Stripe is the gateway's erasure coding scheme, or nil when it stores
+	// bodies as plain blobs.
+	Stripe *StripeSpec
 }
 
 // DID is the did:web identity a service is known by across the stack. It is
@@ -200,7 +213,35 @@ func (m *Manifest) ResolveNetworks() ([]ResolvedHilt, []ResolvedIngot, error) {
 	if err := assertProofsAreDistinct(hilts, ingots, piri); err != nil {
 		return nil, nil, err
 	}
+	if err := AssertStripesFit(ingots, piri); err != nil {
+		return nil, nil, err
+	}
 	return hilts, ingots, nil
+}
+
+// stripeCopies is how many whole copies ingot stores a body too small to
+// code as, each on a node of its own.
+const stripeCopies = 3
+
+// AssertStripesFit refuses a gateway whose stripes the piri nodes cannot
+// hold. The routing policy puts each piece of a stripe in an enclosure of its
+// own, so the nodes need failure domains and there must be one per piece, and
+// at least three for the copies of a small body. Otherwise every write to
+// the gateway fails.
+func AssertStripesFit(ingots []ResolvedIngot, piri []ResolvedPiriNode) error {
+	for _, i := range ingots {
+		if i.Stripe == nil {
+			continue
+		}
+		if piri[0].Path == "" {
+			return fmt.Errorf("manifest: ingot %q stores stripes, which needs piri.failure_domains: true", i.Name)
+		}
+		if need := max(i.Stripe.K+i.Stripe.M, stripeCopies); len(piri) < need {
+			return fmt.Errorf("manifest: ingot %q stores stripes of RS %d+%d, which needs %d piri nodes, not %d",
+				i.Name, i.Stripe.K, i.Stripe.M, need, len(piri))
+		}
+	}
+	return nil
 }
 
 // reservedServices are the compose services an instance may not be named
@@ -416,7 +457,11 @@ func resolveIngots(spec *IngotSpec, hilts []ResolvedHilt) ([]ResolvedIngot, erro
 			return nil, fmt.Errorf("manifest: ingot %q has no region; only a single-ingot stack may leave it to INGOT_REGION", name)
 		}
 
-		resolved[i] = ResolvedIngot{Name: name, Index: i, Image: n.Image, Region: n.Region, Hilt: hilt}
+		if s := n.Stripe; s != nil && (s.K < 1 || s.M < 1) {
+			return nil, fmt.Errorf("manifest: ingot %q stripe k %d and m %d must both be at least 1", name, s.K, s.M)
+		}
+
+		resolved[i] = ResolvedIngot{Name: name, Index: i, Image: n.Image, Region: n.Region, Hilt: hilt, Stripe: n.Stripe}
 	}
 	return resolved, nil
 }

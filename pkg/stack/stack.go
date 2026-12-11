@@ -223,6 +223,10 @@ func start(ctx context.Context, name string, cfg *config, logf, fatalf func(stri
 			snapDir, len(resolvedNodes), len(snapDesc.Volumes))
 	} else {
 		resolvedNodes = cfg.resolveNodes()
+		resolvedIngots[0].Stripe = cfg.ingotStripe
+		if err := manifest.AssertStripesFit(resolvedIngots, resolvedNodes); err != nil {
+			return nil, err
+		}
 		keysDir := filepath.Join(tempDir, "generated", "keys")
 		if err := generate.GenerateKeys(keysDir, resolvedNodes, resolvedHilts, resolvedIngots, false); err != nil {
 			return nil, fmt.Errorf("generate keys: %w", err)
